@@ -38,6 +38,7 @@ import fr.paris.lutece.util.sql.DAOUtil;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,13 +48,12 @@ import java.util.List;
 @ApplicationScoped
 public class AppointmentFormResourceTypeDAO implements IAppointmentFormResourceTypeDAO
 {
-    private static final String SQL_QUERY_NEW_PRIMARY_KEY = " SELECT MAX(id) FROM appointment_resource_form_rt ";
     private static final String SQL_QUERY_SELECT = " SELECT id, id_appointment_form, resource_type_name, description, is_app_admin_user, is_localization FROM appointment_resource_form_rt ";
     private static final String SQL_QUERY_SELECT_BY_PRIMARY_KEY = SQL_QUERY_SELECT + " WHERE id = ? ";
     private static final String SQL_QUERY_SELECT_BY_ID_APPOINTMENT_FORM = SQL_QUERY_SELECT + " WHERE id_appointment_form = ? ";
 
     // Insert, update, delete
-    private static final String SQL_QUERY_INSERT = " INSERT INTO appointment_resource_form_rt ( id, id_appointment_form, resource_type_name, description, is_app_admin_user, is_localization ) VALUES (?,?,?,?,?,?) ";
+    private static final String SQL_QUERY_INSERT = " INSERT INTO appointment_resource_form_rt ( id_appointment_form, resource_type_name, description, is_app_admin_user, is_localization ) VALUES (?,?,?,?,?) ";
     private static final String SQL_QUERY_UPDATE = " UPDATE appointment_resource_form_rt SET description = ?, is_app_admin_user = ?, is_localization = ? WHERE id = ? ";
     private static final String SQL_QUERY_RESET_APP_ADMIN_USER = "UPDATE appointment_resource_form_rt SET is_app_admin_user = 0 WHERE id_appointment_form= ? ";
     private static final String SQL_QUERY_RESET_APP_LOCALIZATION = "UPDATE appointment_resource_form_rt SET is_localization = 0 WHERE id_appointment_form= ? ";
@@ -61,45 +61,25 @@ public class AppointmentFormResourceTypeDAO implements IAppointmentFormResourceT
     private static final String SQL_QUERY_DELETE_FROM_ID_FORM = " DELETE FROM appointment_resource_form_rt WHERE id_appointment_form = ? ";
 
     /**
-     * Get a new primary key
-     * 
-     * @param plugin
-     *            The plugin
-     * @return the new value of the primary key
-     */
-    private int newPrimaryKey( Plugin plugin )
-    {
-        int nRes = 1;
-
-        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_NEW_PRIMARY_KEY, plugin ) )
-        {
-            daoUtil.executeQuery( );
-
-            if ( daoUtil.next( ) )
-            {
-                nRes = daoUtil.getInt( 1 ) + 1;
-            }
-        }
-        return nRes;
-    }
-
-    /**
      * {@inheritDoc}
      */
     @Override
-    public synchronized void insert( AppointmentFormResourceType formResourceType, Plugin plugin )
+    public void insert( AppointmentFormResourceType formResourceType, Plugin plugin )
     {
-        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_INSERT, plugin ) )
+        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_INSERT, Statement.RETURN_GENERATED_KEYS, plugin ) )
         {
             int nIndex = 1;
-            formResourceType.setId( newPrimaryKey( plugin ) );
-            daoUtil.setInt( nIndex++, formResourceType.getId( ) );
             daoUtil.setInt( nIndex++, formResourceType.getIdAppointmentForm( ) );
             daoUtil.setString( nIndex++, formResourceType.getResourceTypeName( ) );
             daoUtil.setString( nIndex++, formResourceType.getDescription( ) );
             daoUtil.setBoolean( nIndex++, formResourceType.getIsAppointmentAdminUser( ) );
             daoUtil.setBoolean( nIndex, formResourceType.getIsLocation( ) );
             daoUtil.executeUpdate( );
+
+            if ( daoUtil.nextGeneratedKey( ) )
+            {
+                formResourceType.setId( daoUtil.getGeneratedKeyInt( 1 ) );
+            }
         }
     }
 

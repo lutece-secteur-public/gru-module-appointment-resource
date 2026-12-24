@@ -4,7 +4,7 @@
 
 DROP TABLE IF EXISTS appointment_resource_form_rt;
 CREATE TABLE appointment_resource_form_rt (
-	id int NOT NULL DEFAULT 0,
+	id int AUTO_INCREMENT NOT NULL,
 	id_appointment_form int NOT NULL DEFAULT 0,
 	resource_type_name varchar(255) NOT NULL DEFAULT '',
 	description varchar(255) NOT NULL DEFAULT '',
@@ -34,7 +34,7 @@ CREATE TABLE appointment_resource_app_res (
 
 DROP TABLE IF EXISTS workflow_task_set_appointment_resource_history;
 CREATE TABLE workflow_task_set_appointment_resource_history (
-	id int NOT NULL DEFAULT 0,
+	id int AUTO_INCREMENT NOT NULL,
 	id_history int NOT NULL DEFAULT 0,
 	id_appointment int NOT NULL DEFAULT 0,
 	id_resource varchar(255) NOT NULL DEFAULT '',

@@ -71,6 +71,7 @@ import fr.paris.lutece.util.sql.DAOUtil;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -82,51 +83,29 @@ public class SetAppointmentResourceHistoryDAO implements ISetAppointmentResource
 {
     private static final String SQL_QUERY_FIND_BY_PRIMARY_KEY = "SELECT id_history,id_appointment,id_resource,id_form_resource_type FROM workflow_task_set_appointment_resource_history WHERE id=?";
     private static final String SQL_QUERY_FIND_BY_ID_HISTORY = "SELECT id,id_history,id_appointment,id_resource,id_form_resource_type FROM workflow_task_set_appointment_resource_history WHERE id_history=?";
-    private static final String SQL_QUERY_INSERT = "INSERT INTO workflow_task_set_appointment_resource_history(id,id_history,id_appointment,id_resource,id_form_resource_type) VALUES (?,?,?,?,?)";
+    private static final String SQL_QUERY_INSERT = "INSERT INTO workflow_task_set_appointment_resource_history(id_history,id_appointment,id_resource,id_form_resource_type) VALUES (?,?,?,?)";
     private static final String SQL_QUERY_DELETE = "DELETE FROM workflow_task_set_appointment_resource_history WHERE id = ? ";
     private static final String SQL_QUERY_DELETE_BY_ID_APPOINTMENT = "DELETE FROM workflow_task_set_appointment_resource_history WHERE id_appointment = ? ";
-    private static final String SQL_QUEERY_NEW_PRIMARY_KEY = "SELECT MAX(id) FROM workflow_task_set_appointment_resource_history";
-
-    /**
-     * Get a new primary key
-     * 
-     * @param plugin
-     *            The plugin
-     * @return The new value of the primary key
-     */
-    private int newPrimaryKey( Plugin plugin )
-    {
-        int nRes = 1;
-
-        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUEERY_NEW_PRIMARY_KEY, plugin ) )
-        {
-            daoUtil.executeQuery( );
-
-            if ( daoUtil.next( ) )
-            {
-                nRes = daoUtil.getInt( 1 ) + 1;
-            }
-        }
-        return nRes;
-    }
 
     /**
      * {@inheritDoc}
      */
     @Override
-    public synchronized void create( SetAppointmentResourceHistory history, Plugin plugin )
+    public void create( SetAppointmentResourceHistory history, Plugin plugin )
     {
-        history.setId( newPrimaryKey( plugin ) );
-
-        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_INSERT, plugin ) )
+        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_INSERT, Statement.RETURN_GENERATED_KEYS, plugin ) )
         {
             int nIndex = 1;
-            daoUtil.setInt( nIndex++, history.getId( ) );
             daoUtil.setInt( nIndex++, history.getIdHistory( ) );
             daoUtil.setInt( nIndex++, history.getIdAppointment( ) );
             daoUtil.setString( nIndex++, history.getIdResource( ) );
             daoUtil.setInt( nIndex, history.getIdFormResourceType( ) );
             daoUtil.executeUpdate( );
+
+            if ( daoUtil.nextGeneratedKey( ) )
+            {
+                history.setId( daoUtil.getGeneratedKeyInt( 1 ) );
+            }
         }
     }
 
