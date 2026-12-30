@@ -130,12 +130,8 @@ public class TaskSetAppointmentResource extends SimpleTask
             AppointmentFormResourceType formResourceType = AppointmentFormResourceTypeHome.findByPrimaryKey( config.getIdFormResourceType( ) );
             if ( formResourceType.getIsAppointmentAdminUser( ) && StringUtils.isNumeric( strIdResource ) )
             {
-                int nIdAdminUser = Integer.parseInt( strIdResource );
-                if ( appointment.getIdAdminUser( ) != nIdAdminUser )
-                {
-                    appointment.setIdAdminUser( nIdAdminUser );
-                    AppointmentService.updateAppointment( appointment );
-                }
+                // Only this column: the appointment may be cancelled meanwhile
+                AppointmentService.updateAdminUser( appointment.getIdAppointment( ), Integer.parseInt( strIdResource ) );
             }
         }
     }
