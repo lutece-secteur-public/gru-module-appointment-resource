@@ -273,6 +273,16 @@ public class AppointmentResourceTemplatesRenderTest
         assertTrue( strHtml.contains( "09h00 - 09h30" ), strHtml );
         assertTrue( strHtml.contains( "title=\"09h30 - 10h00\"" ), strHtml );
         assertFalse( strHtml.contains( "&lt;a href" ), strHtml );
+        assertTrue( strHtml.contains( "id_appointment=7&" ), strHtml );
+
+        // An appointment that cannot be opened has no id: its hours and its label are shown, without a link
+        day.setListAppointmentResourceDTO( List.of( new CalendarAppointmentResourceDTO( 0, 9, 0, 9, 30, "Busy", 0 ) ) );
+        model.put( "appointmentDescriptions", Map.of( "0", HtmlMarkup.of( "Busy" ) ) );
+        strHtml = render( TEMPLATE_RESOURCE_CALENDAR, model );
+        assertTrue( strHtml.contains( "<div>Busy</div>" ), strHtml );
+        assertTrue( strHtml.contains( "09h00 - 09h30" ), strHtml );
+        assertFalse( strHtml.contains( "viewAppointment" ), strHtml );
+        assertFalse( strHtml.contains( "</a>" ), strHtml );
     }
 
     /**

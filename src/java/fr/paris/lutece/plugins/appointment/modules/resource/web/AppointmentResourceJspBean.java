@@ -33,6 +33,7 @@
  */
 package fr.paris.lutece.plugins.appointment.modules.resource.web;
 
+import java.util.function.IntPredicate;
 import java.sql.Date;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -54,8 +55,15 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.apache.commons.text.StringEscapeUtils;
 import org.apache.commons.lang3.StringUtils;
 
+import fr.paris.lutece.portal.service.workgroup.AdminWorkgroupService;
+import fr.paris.lutece.portal.service.rbac.RBACService;
+import fr.paris.lutece.portal.service.i18n.I18nService;
+import fr.paris.lutece.plugins.appointment.service.AppointmentResourceIdService;
+import fr.paris.lutece.plugins.appointment.business.form.Form;
+import fr.paris.lutece.api.user.User;
 import fr.paris.lutece.plugins.appointment.business.rule.ReservationRule;
 import fr.paris.lutece.plugins.appointment.modules.resource.business.AppointmentResourceHome;
 import fr.paris.lutece.plugins.appointment.modules.resource.business.calendar.CalendarAppointmentResourceDTO;
@@ -133,6 +141,7 @@ public class AppointmentResourceJspBean extends MVCAdminJspBean
     private static final String MARK_DURATION = "duration";
     private static final String MARK_CALENDAR = "calendar";
     private static final String MARK_APPOINTMENT = "appointment";
+    private static final String MESSAGE_BUSY = "module.appointment.resource.resource_calendar.labelBusy";
     private static final String MARK_APPOINTMENT_DESCRIPTIONS = "appointmentDescriptions";
 
     // Parameters
@@ -193,7 +202,8 @@ public class AppointmentResourceJspBean extends MVCAdminJspBean
     }
 
     /**
-     * Get the calendar of a resource
+     * Get the calendar of a resource. The appointments the user can open are described; the others only show that the resource is busy. The own
+     * calendar of the user is the one of {@link #getViewUserCalendar(HttpServletRequest)}.
      * 
      * @param request
      *            The request
@@ -229,7 +239,10 @@ public class AppointmentResourceJspBean extends MVCAdminJspBean
 
             if ( resource != null )
             {
-                _models.put( MARK_CALENDAR, HtmlMarkup.of( getWeekResourceCalendar( resource, nOffsetWeek, getLocale( ) ) ) );
+                AdminUser user = getUser( );
+                String strCalendar = isOwnCalendar( resource, user ) ? getWeekResourceCalendar( resource, nOffsetWeek, getLocale( ) )
+                        : getWeekResourceCalendar( resource, nOffsetWeek, getLocale( ), nIdForm -> canViewAppointments( nIdForm, user ) );
+                _models.put( MARK_CALENDAR, HtmlMarkup.of( strCalendar ) );
                 _models.put( MARK_RESOURCE, resource );
                 _models.put( PARAMETER_OFFSET_WEEK, nOffsetWeek );
                 _models.put( PARAMETER_FROM_URL, strFromUrl );
@@ -262,6 +275,54 @@ public class AppointmentResourceJspBean extends MVCAdminJspBean
     }
 
     /**
+     * Tell if a resource is the connected user
+     * 
+     * @param resource
+     *            The resource
+     * @param user
+     *            The connected user
+     * @return true if the calendar of the resource is the own calendar of the user
+     */
+    static boolean isOwnCalendar( IResource resource, AdminUser user )
+    {
+        return AdminUser.RESOURCE_TYPE.equals( resource.getResourceType( ) ) && Integer.toString( user.getUserId( ) ).equals( resource.getIdResource( ) );
+    }
+
+    /**
+     * Tell if a user can open the appointments of a form: the permission to view an appointment and the workgroup of the form
+     * 
+     * @param nIdForm
+     *            The id of the form
+     * @param user
+     *            The user
+     * @return true if the user can open the appointments of the form
+     */
+    static boolean canViewAppointments( int nIdForm, AdminUser user )
+    {
+        Form form = FormService.findFormLightByPrimaryKey( nIdForm );
+
+        return form != null && RBACService.isAuthorized( AppointmentFormDTO.RESOURCE_TYPE, Integer.toString( nIdForm ),
+                AppointmentResourceIdService.PERMISSION_VIEW_APPOINTMENT, (User) user ) && AdminWorkgroupService.isAuthorized( form, (User) user );
+    }
+
+    /**
+     * Get the own calendar of the connected user for a week: every appointment is described. For any other resource, use the method that receives
+     * the forms whose appointments can be opened.
+     * 
+     * @param resource
+     *            The resource of the connected user
+     * @param nOffsetWeek
+     *            The week to display in the calendar ( -1 == previous, 0 == current, 1 == next, etc. )
+     * @param locale
+     *            Locale for localization
+     * @return an HTML template to display the calendar
+     */
+    public static String getWeekResourceCalendar( IResource resource, int nOffsetWeek, Locale locale )
+    {
+        return getWeekResourceCalendar( resource, nOffsetWeek, locale, nIdForm -> true );
+    }
+
+    /**
      * Get the resource calendar for a week
      * 
      * @param resource
@@ -270,9 +331,11 @@ public class AppointmentResourceJspBean extends MVCAdminJspBean
      *            The week to display in the calendar ( -1 == previous, 0 == current, 1 == next, etc. )
      * @param locale
      *            Locale for localization
+     * @param viewableForms
+     *            Tells, for the id of a form, if its appointments can be opened: the others only show that the resource is busy
      * @return an HTML template to display the calendar
      */
-    public static String getWeekResourceCalendar( IResource resource, int nOffsetWeek, Locale locale )
+    public static String getWeekResourceCalendar( IResource resource, int nOffsetWeek, Locale locale, IntPredicate viewableForms )
     {
 
         Map<String, Object> model = new HashMap<>( );
@@ -298,6 +361,8 @@ public class AppointmentResourceJspBean extends MVCAdminJspBean
 
         // The descriptions are HTML rendered from appointment_description.html, keyed by the id of the appointment
         Map<String, Object> mapAppointmentDescriptions = new HashMap<>( );
+        // The answer for each form: a form often comes back in a week
+        Map<Integer, Boolean> mapViewableForms = new HashMap<>( );
 
         int nStartingHour = 0;
         int nStartingMinute = 0;
@@ -320,10 +385,9 @@ public class AppointmentResourceJspBean extends MVCAdminJspBean
             AppointmentDTO appointment = AppointmentService.buildAppointmentDTOFromIdAppointment( nIdAppointment );
             listAppointment.add( appointment );
 
-            CalendarAppointmentResourceDTO calendarAppointmentResource = new CalendarAppointmentResourceDTO( appointment.getIdAppointment( ),
-                    appointment.getStartingDateTime( ).getHour( ), appointment.getStartingDateTime( ).getMinute( ), appointment.getEndingDateTime( ).getHour( ),
-                    appointment.getEndingDateTime( ).getMinute( ), getAppointmentRecap( appointment, locale ), appointment.getIdForm( ) );
-            mapAppointmentDescriptions.put( Integer.toString( appointment.getIdAppointment( ) ),
+            CalendarAppointmentResourceDTO calendarAppointmentResource = getCalendarAppointment( appointment, locale,
+                    mapViewableForms.computeIfAbsent( appointment.getIdForm( ), viewableForms::test ) );
+            mapAppointmentDescriptions.put( Integer.toString( calendarAppointmentResource.getIdApppointment( ) ),
                     HtmlMarkup.of( calendarAppointmentResource.getAppointmentDescription( ) ) );
             long startThen = appointment.getStartingDateTime( ).getHour( ) * 60 + appointment.getStartingDateTime( ).getMinute( );
             long endThen = appointment.getEndingDateTime( ).getHour( ) * 60 + appointment.getEndingDateTime( ).getMinute( );
@@ -449,6 +513,28 @@ public class AppointmentResourceJspBean extends MVCAdminJspBean
             maxAppointmentDuration = reservationRuleWithMaxDuration.get( ).getDurationAppointments( );
         }
         return new FormResourceCalendar( idForm, minStartingTime, maxEndingTime, maxAppointmentDuration );
+    }
+
+    /**
+     * Get an appointment as the calendar shows it
+     * 
+     * @param appointment
+     *            The appointment
+     * @param locale
+     *            The locale
+     * @param bViewable
+     *            true if the appointment can be opened. If not, the result has the hours and a common label, without the ids: the calendar then
+     *            writes no link
+     * @return The appointment of the calendar
+     */
+    static CalendarAppointmentResourceDTO getCalendarAppointment( AppointmentDTO appointment, Locale locale, boolean bViewable )
+    {
+        String strDescription = bViewable ? getAppointmentRecap( appointment, locale )
+                : StringEscapeUtils.escapeHtml4( I18nService.getLocalizedString( MESSAGE_BUSY, locale ) );
+
+        return new CalendarAppointmentResourceDTO( bViewable ? appointment.getIdAppointment( ) : 0, appointment.getStartingDateTime( ).getHour( ),
+                appointment.getStartingDateTime( ).getMinute( ), appointment.getEndingDateTime( ).getHour( ), appointment.getEndingDateTime( ).getMinute( ),
+                strDescription, bViewable ? appointment.getIdForm( ) : 0 );
     }
 
     /**

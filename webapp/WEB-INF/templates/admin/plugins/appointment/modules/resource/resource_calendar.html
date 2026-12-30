@@ -25,9 +25,9 @@
 							<@updateCurrentTimeHourAndMinute durationApp=appointment.duration />
 							<@td class="bg-primary-subtle">
 								<div>
-									<a href="jsp/admin/plugins/appointment/ManageAppointments.jsp?view=viewAppointment&id_appointment=${appointment.idApppointment}&id_form=${appointment.idForm!}" title="#i18n{module.appointment.resource.resource_calendar.viewAppointment}">
+									<#if appointment.idApppointment != 0><a href="jsp/admin/plugins/appointment/ManageAppointments.jsp?view=viewAppointment&id_appointment=${appointment.idApppointment}&id_form=${appointment.idForm!}" title="#i18n{module.appointment.resource.resource_calendar.viewAppointment}"></#if>
 										<#if appointment.startingHour &lt; 10>0</#if>${appointment.startingHour}h<#if appointment.startingMinute &lt; 10>0</#if>${appointment.startingMinute} - <#if appointment.endingHour &lt; 10>0</#if>${appointment.endingHour}h<#if appointment.endingMinute &lt; 10>0</#if>${appointment.endingMinute}
-									</a>
+									<#if appointment.idApppointment != 0></a></#if>
 								</div>
 							</@td>
 						</@tr>
@@ -91,9 +91,9 @@
 									<#assign rowspan=((appointment.duration)/duration)?round>
 									<@updateCurrentTimeHourAndMinute durationApp=appointment.duration />
 									<@td class="bg-primary-subtle">
-										<a href="jsp/admin/plugins/appointment/ManageAppointments.jsp?view=viewAppointment&id_appointment=${appointment.idApppointment}&id_form=${appointment.idForm!}" title="#i18n{module.appointment.resource.resource_calendar.viewAppointment}">
+										<#if appointment.idApppointment != 0><a href="jsp/admin/plugins/appointment/ManageAppointments.jsp?view=viewAppointment&id_appointment=${appointment.idApppointment}&id_form=${appointment.idForm!}" title="#i18n{module.appointment.resource.resource_calendar.viewAppointment}"></#if>
 											${timeRange(appointment.startingHour, appointment.startingMinute, appointment.endingHour, appointment.endingMinute)}
-										</a>
+										<#if appointment.idApppointment != 0></a></#if>
 										<div>${(appointmentDescriptions[appointment.idApppointment?c])!}</div>
 									</@td>
 								</@tr>
